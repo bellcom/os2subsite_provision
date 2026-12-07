@@ -32,3 +32,8 @@ The dump must match the installed Drupal core, modules and site code.
 
 Rebuild Drupal's cache after changing these settings. The provisioned site must
 provide a `subsiteadmin` role for the administrator creation step.
+
+Administrator setup reuses an account matching the supplied email address and
+preserves its username while updating its password from `.admin_password.txt`.
+If no account matches, it creates `subsiteadmin` using Drush. Both paths assign
+the `subsiteadmin` role and send a one-time login email.

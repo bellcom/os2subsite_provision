@@ -300,11 +300,16 @@ mail_status() {
 }
 
 add_subsiteadmin() {
-  debug "Create subsiteadmin user with email ($USEREMAIL)"
-  # Create user with email specified in subsitecreator.
-  $DRUSH -q -y -r "$MULTISITE" --uri="$SITENAME" user:create subsiteadmin --mail="$USEREMAIL"
-  # Add the role "Administrator"
-  $DRUSH -q -y -r "$MULTISITE" --uri="$SITENAME" user:role:add subsiteadmin subsiteadmin
+  debug "Set up subsite administrator with email ($USEREMAIL)"
+  local USERNAME
+  USERNAME=$($DRUSH -q -r "$MULTISITE" --uri="$SITENAME" php:eval "\$users = \Drupal::entityTypeManager()->getStorage('user')->loadByProperties(['mail' => '$USEREMAIL']); if (\$users) { echo reset(\$users)->getAccountName(); }")
+  if [ -n "$USERNAME" ]; then
+    $DRUSH -q -y -r "$MULTISITE" --uri="$SITENAME" user:password "$USERNAME" "$ADMINPASS"
+  else
+    USERNAME=subsiteadmin
+    $DRUSH -q -y -r "$MULTISITE" --uri="$SITENAME" user:create "$USERNAME" --mail="$USEREMAIL"
+  fi
+  $DRUSH -q -y -r "$MULTISITE" --uri="$SITENAME" user:role:add subsiteadmin "$USERNAME"
   # Send single-use login link.
   $DRUSH -q -y -r "$MULTISITE" --uri="$SITENAME" php:eval "\$users = \Drupal::entityTypeManager()->getStorage('user')->loadByProperties(['mail' => '$USEREMAIL']); _user_mail_notify('password_reset', reset(\$users));"
 
