@@ -247,7 +247,7 @@ install_drupal() {
   echo "\$settings['config_sync_directory'] = \"$CONFIG_DIR\";" >> "$MULTISITE/sites/$SITENAME/settings.php"
   echo "\$settings['file_temp_path'] = \"$TMPDIR\";" >> "$MULTISITE/sites/$SITENAME/settings.php"
 
-  $DRUSH -y -r "$MULTISITE" site-install --locale=da --db-url="mysql://$DBUSER:$DBPASS@$DBHOST/$DBNAME" --sites-subdir="$SITENAME" --account-mail="$EMAIL" --site-mail="$EMAIL" --site-name="$SITENAME" --account-pass="$ADMINPASS" $INSTALL_OPTIONS
+  $DRUSH -y -r "$MULTISITE" site-install minimal --locale=da --db-url="mysql://$DBUSER:$DBPASS@$DBHOST/$DBNAME" --sites-subdir="$SITENAME" --account-mail="$EMAIL" --site-mail="$EMAIL" --site-name="$SITENAME" --account-pass="$ADMINPASS" $INSTALL_OPTIONS
   (set -o pipefail; gunzip -c "$DB_DUMP_PATH" | $DRUSH -q -y -r "$MULTISITE" --uri="$SITENAME" sql:cli)
   debug "Drupal install phase successfully finished (from dump)"
   chown -R "$APACHEUSER" "$MULTISITE/sites/$SITENAME"

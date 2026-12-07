@@ -139,6 +139,9 @@ The module passes the dump path to the creation script as a required argument:
 subsite_create.sh <sitename> <email> <db-dump-path>
 ```
 
+Provisioning uses Drupal’s `minimal` profile to initialize the site and generate
+`settings.php`, then imports the base database dump.
+
 ## Updating an existing installation
 
 Before updating, copy the existing `config.sh`, `.admin_password.txt`, customized
