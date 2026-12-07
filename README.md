@@ -1,7 +1,10 @@
 # Drupal multisite server provision scripts set.
 
 ## Requirements.
-* Drupal 7/8/9/10/11
+* Drupal 10 or 11
+* PHP compatible with the selected Drupal core version
+* Drush 12 or 13 compatible with the selected Drupal core version
+* MySQL/MariaDB client, `pwgen`, and `gzip`
 * Apache web server
 
 NOTE: This solution doesn't work with NGINX web server.
@@ -73,47 +76,69 @@ www-data   ALL=(root) NOPASSWD: /var/www/[your-project]/scripts/os2subsites_prov
 www-data   ALL=(root) NOPASSWD: /var/www/[your-project]/scripts/os2subsites_provision/subsite_create.sh
 www-data   ALL=(root) NOPASSWD: /var/www/[your-project]/scripts/os2subsites_provision/subsite_delete.sh
 www-data   ALL=(root) NOPASSWD: /var/www/[your-project]/scripts/os2subsites_provision/subsite_remove_domain.sh
-www-data   ALL=(root) NOPASSWD: /var/www/[your-project]/scripts/os2subsites_provision/reload.sh
 ```
 Restart web server after adding to apply changes.
 
 Check article [How to run sudo command without a password](https://www.cyberciti.biz/faq/linux-unix-running-sudo-command-without-a-password/)
 if you need more info or just google it.
 
-## Drupal 10/11 module.
+## Drupal management module
 
-To add module to your Drupal 8 installation create symlink to proper 8.x module
-as you can see in  example. It assumes that you have `web` as drupal root
-folder and `scripts/os2subsites_provision` as folder with os2subsites scripts.
-```
+The shared `bc_subsites` module supports Drupal 10 and 11. There is one
+provisioning implementation for both versions.
+
+For a project with `web` as its Drupal root and the scripts installed in
+`scripts/os2subsites_provision`, link the module into Drupal:
+
+```bash
 mkdir -p ./web/modules/custom
 cd ./web/modules/custom
-ln -s ../../../scripts/os2subsites_provision/10.x/bc_subsites
+ln -s ../../../scripts/os2subsites_provision/bc_subsites
 ```
 
-See module [README.md](https://github.com/bellcom/os2subsite_provision/blob/develop/10.x/bc_subsites/README.md) file
+Configure the module as described in [bc_subsites/README.md](bc_subsites/README.md),
+then enable it with `drush en bc_subsites`.
 
-## Drupal 8 module.
+Copy `config.sh_SKEL` to your persistent configuration directory as `config.sh`
+and adjust the paths, database settings and Apache user.
+Set `DRUSH` to the project's Drush executable. No `DRUPAL` version setting is
+needed. Subsites are created from the compressed database dump configured in
+`settings.php` as `$config['bc_subsites.settings']['base_subsite_db_dump_path']`.
+The create form keeps this as its single installation option. On submission, a
+missing dump produces a form error showing the expected path.
 
-To add module to your Drupal 8 installation create symlink to proper 8.x module
- as you can see in  example. It assumes that you have `web` as drupal root
- folder and `scripts/os2subsites_provision` as folder with os2subsites scripts.
+The module passes the dump path to the creation script as a required argument:
+
+```bash
+subsite_create.sh <sitename> <email> <db-dump-path>
 ```
-mkdir -p ./web/modules/custom
-cd ./web/modules/custom
-ln -s ../../../scripts/os2subsites_provision/8.x/bc_subsites
+
+## Updating an existing installation
+
+The module now lives in `bc_subsites/`. Repoint the existing module symlink to
+that directory, keeping the module name `bc_subsites`, then run `drush cr`.
+Do not uninstall the module; its entity type and database table are unchanged.
+
+Remove the unused `DRUPAL` setting from your script configuration. Review
+`local_function.sh` for calls to version-specific install or cron functions:
+provisioning now uses `install_drupal()` and `set_crontab()` directly.
+
+Remove the unused `subsites_config_dir`, `base_subsite_config_dir`,
+`allowed_install_profiles`, and `default_profile` settings. Keep
+`base_subsite_db_dump_path`; `base_database` is always the selected install option.
+
+## Local checks
+
+```bash
+python3 -m unittest discover -s tests -v
 ```
 
-See module [README.md](https://github.com/bellcom/os2subsite_provision/blob/develop/8.x/bc_subsites/README.md) file
+These checks exercise dump-based installation and failure handling using mocked Drush and ownership
+commands. They do not create databases, configure Apache, or run a Drupal site.
 
-## Drupal 7 module.
+To check the single install option against a local Drupal
+project's dependencies, also run:
 
-To add module to your Drupal 7 installation create symlink to proper 7.x module
- as you can see in  example. It assumes that you have `docroot` as drupal root
- folder and `scripts/os2subsites_provision` as folder with os2subsite_provision scripts.
+```bash
+php tests/test_dump_option.php /path/to/drupal-project
 ```
-mkdir -p ./web/sites/all/modules/custom
-cd ./web/sites/all/modules/custom
-ln -s ../../../../../scripts/os2subsites_provision/7.x/bc_subsites
-```
-See module [README.md](https://github.com/bellcom/os2subsite_provision/blob/develop/7.x/bc_subsites/README.md) file

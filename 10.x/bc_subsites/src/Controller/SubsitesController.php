@@ -23,7 +23,7 @@ class SubsitesController extends ControllerBase {
    */
   public function status() {
     if (!isset($_SESSION['bc_subsite_pids']) || empty($_SESSION['bc_subsite_pids'])) {
-      return RedirectResponse::create(Url::fromRoute('entity.subsite.collection')->toString());
+      return new RedirectResponse(Url::fromRoute('entity.subsite.collection')->toString());
     }
 
     $build['inline_js'] = [

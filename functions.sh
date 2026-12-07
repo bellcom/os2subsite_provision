@@ -214,88 +214,46 @@ create_vhost() {
   debug "Done!"
 }
 
+validate_db_dump() {
+  if [ -z "${DB_DUMP_PATH:-}" ]; then
+    echo "ERROR: Base database dump path is missing. Configure base_subsite_db_dump_path in settings.php." >&2
+    return 10
+  fi
+  if [ ! -f "$DB_DUMP_PATH" ]; then
+    echo "ERROR: Base database dump is missing. Expected file: $DB_DUMP_PATH" >&2
+    return 10
+  fi
+  if [ ! -r "$DB_DUMP_PATH" ]; then
+    echo "ERROR: Base database dump cannot be read. Expected file: $DB_DUMP_PATH" >&2
+    return 10
+  fi
+}
+
 install_drupal() {
-  debug "Installing drupal ($SITENAME)"
-  install_drupal$DRUPAL
-}
+  validate_db_dump
+  debug "Installing Drupal ($SITENAME) from $DB_DUMP_PATH"
+  local CONFIG_DIR="$BASEDIR/config/$SITENAME/sync"
+  mkdir -p "$MULTISITE/sites/$SITENAME" "$CONFIG_DIR"
+  cp "$MULTISITE/sites/default/default.settings.php" "$MULTISITE/sites/$SITENAME/settings.php"
 
-install_drupal7() {
-  # Do a drush site install
-  $DRUSH -q -y -r $MULTISITE site-install $PROFILE --locale=da --db-url="mysql://$DBUSER:$DBPASS@$DBHOST/$DBNAME" --sites-subdir="$SITENAME" --account-mail="$EMAIL" --site-mail="$EMAIL" --site-name="$SITENAME" --account-pass="$ADMINPASS"
+  echo "\$settings['config_sync_directory'] = \"$CONFIG_DIR\";" >> "$MULTISITE/sites/$SITENAME/settings.php"
+  echo "\$settings['file_temp_path'] = \"$TMPDIR\";" >> "$MULTISITE/sites/$SITENAME/settings.php"
 
-  # Set tmp
-  $DRUSH -q -y -r "$MULTISITE" --uri="$SITENAME" vset file_temporary_path "$TMPDIR"
-
-  # Do some drupal setup here. Could also be done in the install profile.
-  $DRUSH -q -y -r "$MULTISITE" --uri="$SITENAME" vset user_register 0
-  $DRUSH -q -y -r "$MULTISITE" --uri="$SITENAME" vset error_level 1
-  $DRUSH -q -y -r "$MULTISITE" --uri="$SITENAME" vset preprocess_css 1
-  $DRUSH -q -y -r "$MULTISITE" --uri="$SITENAME" vset preprocess_js 1
-  #$DRUSH -q -y -r "$MULTISITE" --uri="$SITENAME" vset cache 1
-  $DRUSH -q -y -r "$MULTISITE" --uri="$SITENAME" vset page_cache_maximum_age 10800
-  # translation updates - takes a long time
-  #$DRUSH -q -y -r "$MULTISITE" --uri="$SITENAME" l10n-update-refresh
-  #$DRUSH -q -y -r "$MULTISITE" --uri="$SITENAME" l10n-update
-  $DRUSH -q -y -r "$MULTISITE" --uri="$SITENAME" dis update
-
-  if [ -n "$(type -t ${FUNCNAME[0]}_local)" ] && [ "$(type -t  ${FUNCNAME[0]}_local)" = function ]; then
-    ${FUNCNAME[0]}_local
-  fi
-}
-
-install_drupal8() {
-  debug "starting install Drupal"
-  # Preparing site folder
-  mkdir -p "$MULTISITE/sites/$SITENAME"
-  cp $MULTISITE/sites/default/default.settings.php  $MULTISITE/sites/$SITENAME/settings.php
-  if [ $(echo ${PROFILE} | cut -d"=" -f1) == '--existing-config' ]; then
-    CONFIG_DIR=$(echo ${PROFILE} | cut -d"=" -f2)
-    PROFILE=$(echo ${PROFILE} | cut -d"=" -f1)
-  else
-    CONFIG_DIR=$BASEDIR/config/$SITENAME/sync
-    mkdir -p $CONFIG_DIR
-  fi
-
-  # Checking if we are installation from dump
-  if [ $(echo ${PROFILE} | cut -d"=" -f1) == '--db-dump' ]; then
-    DB_DUMP_PATH=$(echo ${PROFILE} | cut -d"=" -f2)
-  fi
-
-  echo "\$settings['config_sync_directory'] = \"$CONFIG_DIR\";" >> $MULTISITE/sites/$SITENAME/settings.php
-  echo "\$settings['file_temp_path'] = \"$TMPDIR\";" >> $MULTISITE/sites/$SITENAME/settings.php
-
-  # Do a drush site install
-  if [ -z "$DB_DUMP_PATH" ]; then
-    $DRUSH -y -r $MULTISITE site-install $PROFILE --locale=da --db-url="mysql://$DBUSER:$DBPASS@$DBHOST/$DBNAME" --sites-subdir="$SITENAME" --account-mail="$EMAIL" --site-mail="$EMAIL" --site-name="$SITENAME" --account-pass="$ADMINPASS" $INSTALL_OPTIONS
-    debug "Drupal install phase succesfuly finished"
-  else
-    $DRUSH -y -r $MULTISITE site-install --locale=da --db-url="mysql://$DBUSER:$DBPASS@$DBHOST/$DBNAME" --sites-subdir="$SITENAME" --account-mail="$EMAIL" --site-mail="$EMAIL" --site-name="$SITENAME" --account-pass="$ADMINPASS" $INSTALL_OPTIONS
-    gunzip -c $DB_DUMP_PATH | $DRUSH -q -y -r "$MULTISITE" --uri="$SITENAME" sqlc
-    debug "Drupal install phase succesfuly finished (from dump)"
-    /bin/chown -R $APACHEUSER "$MULTISITE/sites/$SITENAME"
-    debug "/bin/chown -R $APACHEUSER on $MULTISITE/sites/$SITENAME"
-
-  fi
-
-  # Set tmp
-  $DRUSH -q -y -r "$MULTISITE" --uri="$SITENAME" config-set system.file path.temporary "$TMPDIR"
+  $DRUSH -y -r "$MULTISITE" site-install --locale=da --db-url="mysql://$DBUSER:$DBPASS@$DBHOST/$DBNAME" --sites-subdir="$SITENAME" --account-mail="$EMAIL" --site-mail="$EMAIL" --site-name="$SITENAME" --account-pass="$ADMINPASS" $INSTALL_OPTIONS
+  (set -o pipefail; gunzip -c "$DB_DUMP_PATH" | $DRUSH -q -y -r "$MULTISITE" --uri="$SITENAME" sql:cli)
+  debug "Drupal install phase successfully finished (from dump)"
+  chown -R "$APACHEUSER" "$MULTISITE/sites/$SITENAME"
 
   # Do some drupal setup here. Could also be done in the install profile.
-  $DRUSH -q -y -r "$MULTISITE" --uri="$SITENAME" cset user.settings register admin_only
-  $DRUSH -q -y -r "$MULTISITE" --uri="$SITENAME" cset system.logging error_level some
-  $DRUSH -q -y -r "$MULTISITE" --uri="$SITENAME" config-set system.performance css.preprocess 1
-  $DRUSH -q -y -r "$MULTISITE" --uri="$SITENAME" config-set system.performance js.preprocess 1
-  $DRUSH -q -y -r "$MULTISITE" --uri="$SITENAME" config-set system.performance cache.max.age 10800
-  $DRUSH -q -y -r "$MULTISITE" --uri="$SITENAME" pm:uninstall update
+  $DRUSH -q -y -r "$MULTISITE" --uri="$SITENAME" config:set user.settings register admin_only
+  $DRUSH -q -y -r "$MULTISITE" --uri="$SITENAME" config:set system.logging error_level some
+  $DRUSH -q -y -r "$MULTISITE" --uri="$SITENAME" config:set system.performance css.preprocess 1
+  $DRUSH -q -y -r "$MULTISITE" --uri="$SITENAME" config:set system.performance js.preprocess 1
+  $DRUSH -q -y -r "$MULTISITE" --uri="$SITENAME" config:set system.performance cache.max.age 10800
 
-  debug "Update translations"
-  $DRUSH -y -r "$MULTISITE" --uri="$SITENAME" locale-check
-  $DRUSH -y -r "$MULTISITE" --uri="$SITENAME" locale-update
-
-  debug "Update translations finished"
-  if [ -n "$(type -t ${FUNCNAME[0]}_local)" ] && [ "$(type -t  ${FUNCNAME[0]}_local)" = function ]; then
-    ${FUNCNAME[0]}_local
-  fi
+  # Update is optional; a failed uninstall must not stop provisioning.
+  $DRUSH -q -y -r "$MULTISITE" --uri="$SITENAME" pm:uninstall update || \
+    echo "INFO: Could not uninstall Update; continuing provisioning" >&2
 }
 
 set_permissions() {
@@ -321,16 +279,10 @@ add_to_crontab() {
   else
     CRONMINUTE=0
   fi
-  set_crontab$DRUPAL
+  set_crontab
 }
 
-set_crontab7() {
-  CRONKEY=$($DRUSH -r "$MULTISITE" --uri="$SITENAME" vget cron_key | cut -d \' -f 2)
-  CRONLINE="$CRONMINUTE */2 * * * /usr/bin/wget -O - -q -t 1 http://$SITENAME/cron.php?cron_key=$CRONKEY"
-  (/usr/bin/crontab -u $APACHEUSER -l; echo "$CRONLINE") | /usr/bin/crontab -u $APACHEUSER -
-}
-
-set_crontab8() {
+set_crontab() {
   CRONLINE="$CRONMINUTE */2 * * * $DRUSH --root=$MULTISITE --uri=$SITENAME cron -q"
   (/usr/bin/crontab -u $APACHEUSER -l; echo "$CRONLINE") | /usr/bin/crontab -u $APACHEUSER -
 }
@@ -341,13 +293,12 @@ mail_status() {
 
 add_subsiteadmin() {
   debug "Create subsiteadmin user with email ($USEREMAIL)"
-  # This function compatible with Drupal 7/8
   # Create user with email specified in subsitecreator.
-  $DRUSH -q -y -r "$MULTISITE" --uri="$SITENAME" user-create subsiteadmin --mail="$USEREMAIL"
+  $DRUSH -q -y -r "$MULTISITE" --uri="$SITENAME" user:create subsiteadmin --mail="$USEREMAIL"
   # Add the role "Administrator"
-  $DRUSH -q -y -r "$MULTISITE" --uri="$SITENAME" user-add-role subsiteadmin subsiteadmin
+  $DRUSH -q -y -r "$MULTISITE" --uri="$SITENAME" user:role:add subsiteadmin subsiteadmin
   # Send single-use login link.
-  $DRUSH -q -y -r "$MULTISITE" --uri="$SITENAME" ev "_user_mail_notify('password_reset', user_load_by_mail('$USEREMAIL'));"
+  $DRUSH -q -y -r "$MULTISITE" --uri="$SITENAME" php:eval "\$users = \Drupal::entityTypeManager()->getStorage('user')->loadByProperties(['mail' => '$USEREMAIL']); _user_mail_notify('password_reset', reset(\$users));"
 
   if [ -n "$(type -t ${FUNCNAME[0]}_local)" ] && [ "$(type -t  ${FUNCNAME[0]}_local)" = function ]; then
     ${FUNCNAME[0]}_local

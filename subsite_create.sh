@@ -19,16 +19,14 @@ else
   exit 10
 fi
 
-if [ $# -ne 2 ] && [ $# -ne 3 ]; then
-  echo "ERROR: Usage: $0 <sitename> <email>"
+if [ $# -ne 3 ]; then
+  echo "ERROR: Usage: $0 <sitename> <email> <db-dump-path>"
   exit 10
 fi
 
 SITENAME=$(echo "$1" | tr -d ' ')
 USEREMAIL=$(echo "$2" | tr -d ' ')
-if [ $# -eq 3 ]; then
-  PROFILE=$(echo "$3" | tr -d ' ')
-fi
+DB_DUMP_PATH="$3"
 DBNAME=${SITENAME//\./_}
 DBNAME=${DBNAME//\-/_}
 VHOST="/etc/apache2/sites-available/$SITENAME.conf"
@@ -41,6 +39,7 @@ fi
 
 validate_sitename "$SITENAME"
 validate_email "$USEREMAIL"
+validate_db_dump
 check_existence_create "$SITENAME"
 create_db "$DBNAME"
 create_dirs

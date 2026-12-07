@@ -1,26 +1,18 @@
 #Set of new config variables
 #This should be the only editable part
 
-# REMEMBER TO SET THESE IN DRUPAL ON CHANGES
-# To set settings do this in ./public_html
-# drush vget subsite
-# Expeted resutl
-# bc_subsites_domain_suffix: .subsites.xxx.dk
-# bc_subsites_script_dir: /var/www/subsites.xxx.dk/scripts/
-#
-# To set a variable do:
-# drush vset bc_subsites_domain_suffix .subsites.xxx.dk
+# Configure the management module through $config['bc_subsites.settings']
+# in the Drupal site settings.php file. See bc_subsites/README.md.
 
 BASEDIR="/var/www/subsites.xxx.dk"
 SERVERIP="[SERVER_IP]"
-PROFILE="os2sub"
 EMAIL="drupal@bellcom.dk"
 SCRIPTDIR="$(dirname "$0")"
-DRUSH=$(which drush)
+DRUSH="$BASEDIR/vendor/bin/drush"
 DBHOST=localhost
 ADMINPASS=$(cat "$SCRIPTDIR/.admin_password.txt")
 VHOSTTEMPLATE="$SCRIPTDIR/vhost-template.txt"
-MULTISITE="$BASEDIR/public_html"
+MULTISITE="$BASEDIR/web"
 SITESFILE="$MULTISITE/sites/sites.php"
 TMPDIRBASE="$BASEDIR/tmp"
 LOGDIRBASE="$BASEDIR/logs"
@@ -31,9 +23,6 @@ NOW=$(date +"%d/%m/%y %H:%M:%S")
 SQLADMIN=root
 SITEADMIN=xxx
 APACHEUSER=www-data
-
-# Version of Drupal core. Accepted values 7,8
-DRUPAL=[7,8]
 
 # Additional option for site-install command
 INSTALL_OPTIONS=""

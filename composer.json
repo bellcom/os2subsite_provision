@@ -1,10 +1,12 @@
 {
     "name": "bellcom/os2subsites_provision",
     "type": "drupal-module",
-    "description": "Server scripts solution to manage Drupal multisite.",
+    "description": "Server scripts and management module for provisioning Drupal 10 and 11 multisites.",
     "license": "MIT",
     "minimum-stability": "dev",
     "require": {
-        "composer/installers": "*"
+        "composer/installers": "^2.0",
+        "php": ">=8.1",
+        "drupal/core": "^10 || ^11"
     }
 }

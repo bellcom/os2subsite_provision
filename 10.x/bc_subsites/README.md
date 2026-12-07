@@ -1,29 +1,34 @@
-# OS2Subsites Drupal 8 module
+# OS2Subsites management module for Drupal 10 and 11
 
-Subsites settings should be defined in settings.php file of Drupal installation with  `bc_subsites.settings` key for $config variable.
+Define the management site's settings in `settings.php` (or an included settings
+file) using `$config['bc_subsites.settings']`.
 
-Setting keys:
+| Setting | Purpose |
+| --- | --- |
+| `enabled` | Allow this installation to manage subsites. |
+| `domain_suffix` | Shared domain suffix, without a leading dot. |
+| `script_dir` | Absolute path to the provisioning scripts. |
+| `base_subsite_db_dump_path` | Path to a compressed SQL dump for database-based installation. |
 
-* enabled - flag key to allow subsites feature on specific installation;
-* domain_suffix - last common part of domain;
-* script_dir - absolute path to subsites provision scripts. See https://github.com/bellcom/os2subsite_provision;
-* subsites_config_dir - path to general directory with sites configuration files;
-* base_subsite_config_dir - path to base subsite configuration files for option to install from an exsisting configuration;
-* allowed_install_profiles - array with allowed profiles to select for subsite;
-* default_profile - default value for installation profile.
-
-Example:
-```
+```php
 $config['bc_subsites.settings'] = [
   'enabled' => TRUE,
   'domain_suffix' => 'example.com',
-  'script_dir' => '/var/www/.os2subsite_provision',
-  'subsites_config_dir' => '../config',
-  'base_subsite_config_dir' => '../config/base.subsite/sync',
-  'allowed_install_profiles' => [
-    'standard',
-    'minimal',
-  ],
-  'default_profile' => 'base_config',
+  'script_dir' => '/var/www/example/scripts/os2subsites_provision',
+  'base_subsite_db_dump_path' => '/var/www/example/config/dumps/base.sql.gz',
 ];
 ```
+
+Subsites are created only from `base_subsite_db_dump_path`. The create form
+shows one preselected installation option: “Install from base database dump”.
+The path is read from the management site's `settings.php` configuration.
+
+On submission, a missing or unreadable dump produces a form error showing the
+expected path and blocks creation. If no path is configured, the error explains
+which setting to add. The provisioning script also checks the dump before
+creating resources.
+
+The dump must match the installed Drupal core, modules and site code.
+
+Rebuild Drupal's cache after changing these settings. The provisioned site must
+provide a `subsiteadmin` role for the administrator creation step.

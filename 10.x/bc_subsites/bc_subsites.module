@@ -7,7 +7,7 @@
 use Drupal\Core\Form\FormStateInterface;
 
 /**
- * Implements hook_form_BASE_FORM_ID_alter() for the taxonomy term form.
+ * Implements hook_form_BASE_FORM_ID_alter() for the subsite form.
  */
 function bc_subsites_form_subsite_form_alter(&$form, FormStateInterface $form_state, $form_id) {
   /** @var \Drupal\bc_subsites\SubsiteInterface $subsite */

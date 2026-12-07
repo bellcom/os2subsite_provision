@@ -55,6 +55,14 @@ class SubsiteForm extends ContentEntityForm {
     $entity = $this->getEntity();
 
     if ($entity->isNew()) {
+      $dump_path = $entity->getConfigValue('base_subsite_db_dump_path');
+      if (!$dump_path || !is_file($dump_path) || !is_readable($dump_path)) {
+        $form_state->setErrorByName('profile', $dump_path
+          ? $this->t('Base database dump is missing or unreadable. Expected file: @path.', ['@path' => $dump_path])
+          : $this->t('Set base_subsite_db_dump_path in settings.php to configure the base database dump.'));
+        return;
+      }
+
       $name = $form_state->getValue('name')[0]['value'];
       if (!$entity->isValidDomain($entity->getDomain($name))) {
         $form_state->setErrorByName('name', 'The entered name is not valid. Only lowercase letters and no special characters.');

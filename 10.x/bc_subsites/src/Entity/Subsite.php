@@ -11,7 +11,7 @@ use Drupal\Core\Entity\EntityChangedTrait;
 use Drupal\Core\Messenger\MessengerTrait;
 
 /**
- * Defines the ContentEntityExample entity.
+ * Defines the subsite entity.
  *
  * @ingroup bc_subsites
  *
@@ -141,37 +141,18 @@ class Subsite extends ContentEntityBase implements SubsiteInterface {
       ->setDisplayConfigurable('form', FALSE)
       ->setDisplayConfigurable('view', FALSE);
 
-    $profile_options = [];
-    $allowed_install_profiles = self::getConfigValue('allowed_install_profiles') ?: [];
-    if (!empty($allowed_install_profiles)) {
-      foreach ($allowed_install_profiles as $profile) {
-          $profile_path = \Drupal::service('extension.list.profile')->getPath($profile);
-          $info = \Drupal::service('info_parser')->parse("$profile_path/$profile.info.yml");
-        $profile_options[$profile] = $info['name'];
-      }
-    }
-
-    $base_subsite_config_sync_dir = self::getConfigValue('base_subsite_config_dir');
-    $subsites_config_dir = self::getConfigValue('subsites_config_dir');
-    if ($base_subsite_config_sync_dir && $subsites_config_dir) {
-      $profile_options['base_config'] = t('Install from base configuration @config_path', [
-        '@config_path' => $base_subsite_config_sync_dir,
-      ]);
-    }
-
-    $base_database_path = self::getConfigValue('base_subsite_db_dump_path');
-    if (file_exists($base_database_path)) {
-      $profile_options['base_database'] = t('Install from base database dump @db_dump_path', [
-        '@db_dump_path' => $base_database_path,
-      ]);
-    }
+    $profile_options = [
+      'base_database' => t('Install from base database dump @db_dump_path', [
+        '@db_dump_path' => self::getConfigValue('base_subsite_db_dump_path') ?: t('(path not configured)'),
+      ]),
+    ];
 
     // Install profile field for the subsite.
     $fields['profile'] = BaseFieldDefinition::create('list_string')
       ->setLabel(t('Install profile'))
-      ->setDescription(t('Select profile for new subsite. If no profile selected default value from subiste configuration will be used.'))
-      ->setRequired(FALSE)
-      ->setDefaultValue(self::getConfigValue('default_profile') ?: '')
+      ->setDescription(t('Create the subsite from the configured base database dump.'))
+      ->setRequired(TRUE)
+      ->setDefaultValue('base_database')
       ->setReadOnly(TRUE)
       ->setDisplayOptions('view', [
         'label' => 'above',
@@ -279,8 +260,9 @@ class Subsite extends ContentEntityBase implements SubsiteInterface {
   /**
    * Create subsite.
    */
-  public function subsitesCreate($domain, $useremail, $profile_options) {
-    $this->subsiteExecute('subsite_create.sh ' . $this->getDomain($domain) . ' ' . $useremail . ' "' . $profile_options . '"');
+  public function subsitesCreate($domain, $useremail) {
+    $dump_path = self::getConfigValue('base_subsite_db_dump_path');
+    $this->subsiteExecute('subsite_create.sh ' . escapeshellarg($this->getDomain($domain)) . ' ' . escapeshellarg($useremail) . ' ' . escapeshellarg($dump_path));
   }
 
   /**
@@ -341,23 +323,8 @@ class Subsite extends ContentEntityBase implements SubsiteInterface {
     }
 
     $email = $this->admin_mail->value;
-    $profile = $this->profile->value;
     if ($this->isNew()) {
-      if ($profile == 'base_config') {
-        $subsites_config_dir = self::getConfigValue('subsites_config_dir');
-        $base_subsite_config_sync_dir = self::getConfigValue('base_subsite_config_dir');
-        $destination_config_sync_dir = $subsites_config_dir . '/' . $this->getDomain($sitename) . '/sync';
-        if (!file_exists($destination_config_sync_dir)) {
-          $this->cloneConfigDir($base_subsite_config_sync_dir, $destination_config_sync_dir);
-        }
-        // @See function.sh script lines 245-249.
-        $profile = '--existing-config=' . $destination_config_sync_dir;
-      } elseif ($profile == 'base_database') {
-        $base_db_dump_path = self::getConfigValue('base_subsite_db_dump_path');
-        $profile = '--db-dump=' . $base_db_dump_path;
-      }
-
-      $this->subsitesCreate($sitename, $email, $profile);
+      $this->subsitesCreate($sitename, $email);
       $this->addDomains($sitename, $domains);
     }
     else {
@@ -387,18 +354,6 @@ class Subsite extends ContentEntityBase implements SubsiteInterface {
     $this->subsitesDelete($this->name->value);
 
     return parent::delete();
-  }
-
-  /**
-   * Clone config directory folder.
-   */
-  private function cloneConfigDir($source, $destination) {
-    mkdir($destination, 0755, TRUE);
-    foreach (array_diff(scandir($source), array('..', '.')) as $file) {
-      if (!is_dir($source . '/' . $file)) {
-        copy($source . '/' . $file, $destination . '/' . $file);
-      }
-    }
   }
 
 }
