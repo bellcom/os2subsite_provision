@@ -107,6 +107,21 @@ under deployment control and not writable by the web server user, since the
 scripts source them while running as root. The password file should be readable
 only by the provisioning user.
 
+To extend installation, copy [local_function.sh_SKEL](local_function.sh_SKEL) to
+`os2subsites_provision_config/local_function.sh` and customize it. Preserve any
+existing `local_function.sh` rather than replacing it with the example. This file
+is optional and is never created automatically.
+
+The example defines `install_drupal_local()` and includes a commented-out command
+for optionally uninstalling Update. The hook runs after the database import and standard configuration,
+before permissions, cron and administrator setup. It can use the provisioning
+variables such as `DRUSH`, `MULTISITE` and `SITENAME`. A failed local hook stops
+provisioning unless the hook explicitly handles that failure.
+
+Other supported hooks are `create_dirs_local()`, `set_permissions_local()`,
+`add_subsiteadmin_local()`, `delete_dirs_local()`, and `add_to_sites_local()`.
+Each runs at the end of its corresponding step; define only the hooks you need.
+
 The external directory can be a symlink to persistent storage if releases replace
 the entire project directory. Keep these files outside the web root and include
 them in deployment backups. No Composer restore hooks are needed.

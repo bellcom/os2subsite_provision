@@ -259,9 +259,9 @@ install_drupal() {
   $DRUSH -q -y -r "$MULTISITE" --uri="$SITENAME" config:set system.performance js.preprocess 1
   $DRUSH -q -y -r "$MULTISITE" --uri="$SITENAME" config:set system.performance cache.max.age 10800
 
-  # Update is optional; a failed uninstall must not stop provisioning.
-  $DRUSH -q -y -r "$MULTISITE" --uri="$SITENAME" pm:uninstall update || \
-    echo "INFO: Could not uninstall Update; continuing provisioning" >&2
+  if [ -n "$(type -t ${FUNCNAME[0]}_local)" ] && [ "$(type -t  ${FUNCNAME[0]}_local)" = function ]; then
+    ${FUNCNAME[0]}_local
+  fi
 }
 
 set_permissions() {
@@ -315,7 +315,6 @@ add_subsiteadmin() {
 
 delete_vhost() {
   debug "Disabling and deleting $SITENAME vhost"
-  #a2dissite "$SITENAME" >/dev/null
   rm -f "/etc/apache2/sites-enabled/$SITENAME.conf"
   rm -f "/etc/apache2/sites-available/$SITENAME.conf"
   debug "Reloading Apache2"
