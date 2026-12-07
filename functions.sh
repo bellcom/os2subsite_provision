@@ -211,15 +211,14 @@ create_vhost() {
 }
 
 load_create_config() {
-  if [ ! -f "$ADMINPASS_FILE" ] || [ ! -r "$ADMINPASS_FILE" ] || [ ! -s "$ADMINPASS_FILE" ]; then
-    echo "ERROR: Administrator password file is missing, unreadable, or empty: $ADMINPASS_FILE" >&2
+  if [ -z "${ADMINPASS:-}" ]; then
+    echo "ERROR: ADMINPASS is empty. Check $CONFIGDIR/config.sh and $CONFIGDIR/.admin_password.txt" >&2
     return 10
   fi
   if [ ! -f "$VHOSTTEMPLATE" ] || [ ! -r "$VHOSTTEMPLATE" ]; then
     echo "ERROR: Vhost template is missing or unreadable: $VHOSTTEMPLATE" >&2
     return 10
   fi
-  ADMINPASS=$(cat "$ADMINPASS_FILE")
 }
 
 validate_db_dump() {

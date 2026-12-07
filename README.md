@@ -94,15 +94,15 @@ For an existing installation, preserve the current files as described below.
 
 All entry scripts load the external files directly, independently of the current
 working directory. `SCRIPTDIR` and `CONFIGDIR` are set by the loader; do not set
-them in `config.sh`. Password and template paths use `CONFIGDIR`:
+them in `config.sh`. Configure the password and template in `config.sh`:
 
 ```bash
-ADMINPASS_FILE="$CONFIGDIR/.admin_password.txt"
+ADMINPASS=$(cat "$CONFIGDIR/.admin_password.txt")
 VHOSTTEMPLATE="$CONFIGDIR/vhost-template.txt"
 ```
 
-The password is read only when creating a subsite. Other operations do not require
-the password file or vhost template. Keep the configuration and local functions
+The password is read when `config.sh` is loaded by a provisioning script.
+Keep the configuration and local functions
 under deployment control and not writable by the web server user, since the
 scripts source them while running as root. The password file should be readable
 only by the provisioning user.
@@ -150,8 +150,8 @@ Before updating, copy the existing `config.sh`, `.admin_password.txt`, customize
 keep the originals until the new loading arrangement has been verified.
 
 In the external `config.sh`, remove any assignment to `SCRIPTDIR` or `CONFIGDIR`.
-Replace `ADMINPASS=$(cat ...)` with `ADMINPASS_FILE="$CONFIGDIR/.admin_password.txt"`
-and set `VHOSTTEMPLATE="$CONFIGDIR/vhost-template.txt"`. Update any local functions
+Set `ADMINPASS=$(cat "$CONFIGDIR/.admin_password.txt")` and
+`VHOSTTEMPLATE="$CONFIGDIR/vhost-template.txt"`. Update any local functions
 that refer to deployment files through `SCRIPTDIR` to use `CONFIGDIR` instead.
 Remove the old Composer hooks that copied configuration back into the package.
 The scripts now require external configuration and do not fall back to files

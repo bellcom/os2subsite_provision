@@ -9,7 +9,6 @@ if [ ! -f "$CONFIGDIR/config.sh" ] || [ ! -r "$CONFIGDIR/config.sh" ]; then
 fi
 source "$CONFIGDIR/config.sh"
 
-ADMINPASS_FILE="${ADMINPASS_FILE:-$CONFIGDIR/.admin_password.txt}"
 VHOSTTEMPLATE="${VHOSTTEMPLATE:-$CONFIGDIR/vhost-template.txt}"
 
 if [ -e "$CONFIGDIR/local_function.sh" ]; then
