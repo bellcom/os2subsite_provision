@@ -38,30 +38,6 @@ above line define path for drupal modules
         ...
     }
 ```
-#### 2. Check local and config files.
-
-Composer will keep os2subsite_provision code base updated and stable. It means that all
-extra files will be removed from os2subsites_provision directory, includes config
-and local files. To add files back after every composer install/update add
-following command to composer.json `scripts` section. 
-
-```
-    "scripts": {
-        ...
-        "post-install-cmd": [
-             ...
-            "./scripts/os2subsites_provision/check_config.sh scripts/os2subsites_provision_config"
-             ...
-        ],
-        "post-update-cmd": [
-             ...
-            "./scripts/os2subsites_provision/check_config.sh scripts/os2subsites_provision_config"
-             ...
-        ]
-    },
-
-```
-
 To manage subsites there are drupal module that triggering server scripts.
 See how to add module below.
 
@@ -99,8 +75,43 @@ ln -s ../../../scripts/os2subsites_provision/bc_subsites
 Configure the module as described in [bc_subsites/README.md](bc_subsites/README.md),
 then enable it with `drush en bc_subsites`.
 
-Copy `config.sh_SKEL` to your persistent configuration directory as `config.sh`
-and adjust the paths, database settings and Apache user.
+Keep deployment files in `os2subsites_provision_config`, beside the package:
+
+```text
+scripts/
+├── os2subsites_provision/          # Composer-managed code and examples
+└── os2subsites_provision_config/   # Persistent deployment files
+    ├── config.sh
+    ├── .admin_password.txt
+    ├── vhost-template.txt
+    └── local_function.sh          # Optional
+```
+
+For a new installation, copy `config.sh_SKEL` into the external directory as
+`config.sh` and copy the supplied `vhost-template.txt` there as a starting point.
+Create `.admin_password.txt` there and customize the configuration and template.
+For an existing installation, preserve the current files as described below.
+
+All entry scripts load the external files directly, independently of the current
+working directory. `SCRIPTDIR` and `CONFIGDIR` are set by the loader; do not set
+them in `config.sh`. Password and template paths use `CONFIGDIR`:
+
+```bash
+ADMINPASS_FILE="$CONFIGDIR/.admin_password.txt"
+VHOSTTEMPLATE="$CONFIGDIR/vhost-template.txt"
+```
+
+The password is read only when creating a subsite. Other operations do not require
+the password file or vhost template. Keep the configuration and local functions
+under deployment control and not writable by the web server user, since the
+scripts source them while running as root. The password file should be readable
+only by the provisioning user.
+
+The external directory can be a symlink to persistent storage if releases replace
+the entire project directory. Keep these files outside the web root and include
+them in deployment backups. No Composer restore hooks are needed.
+
+Adjust the paths, database settings and Apache user in `config.sh`.
 Set `DRUSH` to the project's Drush executable. No `DRUPAL` version setting is
 needed. Subsites are created from the compressed database dump configured in
 `settings.php` as `$config['bc_subsites.settings']['base_subsite_db_dump_path']`.
@@ -115,6 +126,19 @@ subsite_create.sh <sitename> <email> <db-dump-path>
 
 ## Updating an existing installation
 
+Before updating, copy the existing `config.sh`, `.admin_password.txt`, customized
+`vhost-template.txt`, and optional `local_function.sh` to the external
+`os2subsites_provision_config` directory. Back up these files before changing them;
+keep the originals until the new loading arrangement has been verified.
+
+In the external `config.sh`, remove any assignment to `SCRIPTDIR` or `CONFIGDIR`.
+Replace `ADMINPASS=$(cat ...)` with `ADMINPASS_FILE="$CONFIGDIR/.admin_password.txt"`
+and set `VHOSTTEMPLATE="$CONFIGDIR/vhost-template.txt"`. Update any local functions
+that refer to deployment files through `SCRIPTDIR` to use `CONFIGDIR` instead.
+Remove the old Composer hooks that copied configuration back into the package.
+The scripts now require external configuration and do not fall back to files
+inside the package; a missing file produces an error showing its expected path.
+
 The module now lives in `bc_subsites/`. Repoint the existing module symlink to
 that directory, keeping the module name `bc_subsites`, then run `drush cr`.
 Do not uninstall the module; its entity type and database table are unchanged.
@@ -126,19 +150,3 @@ provisioning now uses `install_drupal()` and `set_crontab()` directly.
 Remove the unused `subsites_config_dir`, `base_subsite_config_dir`,
 `allowed_install_profiles`, and `default_profile` settings. Keep
 `base_subsite_db_dump_path`; `base_database` is always the selected install option.
-
-## Local checks
-
-```bash
-python3 -m unittest discover -s tests -v
-```
-
-These checks exercise dump-based installation and failure handling using mocked Drush and ownership
-commands. They do not create databases, configure Apache, or run a Drupal site.
-
-To check the single install option against a local Drupal
-project's dependencies, also run:
-
-```bash
-php tests/test_dump_option.php /path/to/drupal-project
-```

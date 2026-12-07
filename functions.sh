@@ -1,7 +1,3 @@
-if [ -f "$SCRIPTDIR"/local_function.sh ]; then
-  source "$SCRIPTDIR"/local_function.sh
-fi
-
 debug() {
   if [[ "$DEBUG" == true ]]; then
     echo "DEBUG: $1"
@@ -212,6 +208,18 @@ create_vhost() {
   fi
 
   debug "Done!"
+}
+
+load_create_config() {
+  if [ ! -f "$ADMINPASS_FILE" ] || [ ! -r "$ADMINPASS_FILE" ] || [ ! -s "$ADMINPASS_FILE" ]; then
+    echo "ERROR: Administrator password file is missing, unreadable, or empty: $ADMINPASS_FILE" >&2
+    return 10
+  fi
+  if [ ! -f "$VHOSTTEMPLATE" ] || [ ! -r "$VHOSTTEMPLATE" ]; then
+    echo "ERROR: Vhost template is missing or unreadable: $VHOSTTEMPLATE" >&2
+    return 10
+  fi
+  ADMINPASS=$(cat "$ADMINPASS_FILE")
 }
 
 validate_db_dump() {

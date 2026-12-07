@@ -4,20 +4,8 @@ set -o nounset
 
 DEBUG=true
 
-SCRIPTDIR="$(dirname "$0")"
-if [ -f "$SCRIPTDIR"/config.sh ]; then
-  source "$SCRIPTDIR"/config.sh
-else
-  echo "ERROR: please create a config.sh file"
-  exit 10
-fi
-
-if [ -f "$SCRIPTDIR"/functions.sh ]; then
-  source "$SCRIPTDIR"/functions.sh
-else
-  echo "ERROR: functions.sh missing"
-  exit 10
-fi
+SCRIPTDIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
+source "$SCRIPTDIR/load_config.sh"
 
 if [ $# -ne 2 ]; then
   echo "ERROR: Usage: $0 <sitename> <domainname>"
